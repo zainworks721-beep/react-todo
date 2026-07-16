@@ -1,4 +1,4 @@
-# ✨ TaskFlow — Modern Todo App
+  # ✨ TaskFlow — Modern Todo App
 
 A modern and responsive Todo application built with React to help users manage their daily tasks, stay organized, and track their productivity.
 
@@ -42,8 +42,6 @@ TaskFlow provides a clean dark-themed interface with smooth animations and a sim
 - UUID
 
 ---
-
-## 📂 Project Structure
 
 ## Live Url
 - ✅ https://react-todo-pi-jade.vercel.app/
