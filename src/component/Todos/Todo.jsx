@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { MdDeleteForever } from "react-icons/md";
 import { FaEdit } from "react-icons/fa";
 import Swal from "sweetalert2";
-
+import "./Todo.css"
 
 
 
@@ -11,8 +11,6 @@ function Todo({ setTodo, handleAddTodo, handleCheckBox, handleDelBtn, handleEdit
 
     const handleTodo = (e) => {
         setTodo(e.target.value)
-        console.log(todo)
-        console.log(handleAddTodo)
     }
     return (
 

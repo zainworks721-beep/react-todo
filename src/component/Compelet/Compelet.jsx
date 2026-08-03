@@ -1,4 +1,4 @@
-import { FaCheckCircle, FaRegCheckCircle,FaEdit } from "react-icons/fa";
+import { FaCheckCircle, FaRegCheckCircle, FaEdit } from "react-icons/fa";
 import "./compelet.css";
 import { useEffect } from "react";
 
@@ -11,7 +11,7 @@ function Completed({ compeletTodo, setUnreadCount, handleUncomplete }) {
 
     setUnreadCount(0);
 
-  }, [setUnreadCount]);
+  }, []);
   return (
     <div className="completed-page">
 
@@ -31,7 +31,7 @@ function Completed({ compeletTodo, setUnreadCount, handleUncomplete }) {
         {compeletTodo.length === 0 ? (
 
           <p className="no-tasks">
-            No completed tasks yet <FaEdit/>
+            No completed tasks yet <FaEdit />
           </p>
 
         ) : (

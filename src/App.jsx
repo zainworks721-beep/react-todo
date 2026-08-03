@@ -1,6 +1,6 @@
-import Navbar from "./component/Navbar"
-import Todo from "./component/Todo"
-import Completed from "./Compelet";
+import Navbar from "./component/Navbar/Navbar"
+import Todo from "./component/Todos/Todo"
+import Completed from "./component/Compelet/Compelet";
 import React, { useEffect, useState } from 'react'
 import { v4 as uuidv4 } from 'uuid';
 import { MdDeleteForever } from "react-icons/md";
@@ -10,7 +10,7 @@ import {
   createBrowserRouter,
   RouterProvider
 } from "react-router-dom";
-import Tasks from "./Task";
+import Tasks from "./component/Pending-Task/Task";
 
 
 function App() {
@@ -123,6 +123,7 @@ function App() {
       return id === item.id
     })
     setTodo(todos[index].todo)
+
     let newTodos = todos.filter((item) => {
       return item.id !== id
     })
@@ -214,7 +215,6 @@ function App() {
     }
   ]);
 
-  console.log(compeletTodo)
 
   return (
 
