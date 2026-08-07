@@ -1,65 +1,97 @@
-import Navbar from "./component/Navbar/Navbar"
-import Todo from "./component/Todos/Todo"
-import Completed from "./component/Compelet/Compelet";
-import React, { useEffect, useState } from 'react'
-import { v4 as uuidv4 } from 'uuid';
-import { MdDeleteForever } from "react-icons/md";
-import { FaEdit } from "react-icons/fa";
+
+import Navbar from "./components/Navbar/Navbar";
+import Todo from "./components/Todos/Todo";
+import Completed from "./components/Compelet/Compelet";
+import Tasks from "./components/Pending-Task/Task";
+
+import React, { useEffect, useState } from "react";
+
 import Swal from "sweetalert2";
+
 import {
   createBrowserRouter,
-  RouterProvider
+  RouterProvider,
 } from "react-router-dom";
-import Tasks from "./component/Pending-Task/Task";
 
+import { signInAnonymously } from "firebase/auth";
+
+import { auth, db } from "./Firebase/FireBaseConfig";
+
+import {
+  doc,
+  setDoc,
+  collection,
+  addDoc,
+  onSnapshot,
+  deleteDoc,
+  updateDoc,
+} from "./Firebase/FirebaseFireStore";
 
 function App() {
-
-  const [todo, setTodo] = useState("")
-  const [todos, setTodos] = useState([])
+  const [todo, setTodo] = useState("");
+  const [todos, setTodos] = useState([]);
   const [compeletTodo, setCompeletTodos] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
+  const [user, setUser] = useState(null);
 
-  useEffect(() => {
-    const storedTodos = localStorage.getItem("todos");
-    const storedCompleted = localStorage.getItem("completedTodos");
-    const storedUnread = localStorage.getItem("unreadCount");
+  const [editId, setEditId] = useState(null);
 
-    if (storedTodos) {
-      setTodos(JSON.parse(storedTodos));
-    }
+    useEffect(() => {
+    const createAnonymousUser = async () => {
+      try {
+        const userCredential = await signInAnonymously(auth);
 
-    if (storedCompleted) {
-      setCompeletTodos(JSON.parse(storedCompleted));
-    }
+        const currentUser = userCredential.user;
 
-    if (storedUnread) {
-      setUnreadCount(JSON.parse(storedUnread));
-    }
+        setUser(currentUser);
+
+        await setDoc(
+          doc(db, "users", currentUser.uid),
+          {
+            uid: currentUser.uid,
+            createdAt: Date.now(),
+          },
+          { merge: true }
+        );
+      } catch (error) {
+        console.log(error);
+      }
+    };
+
+    createAnonymousUser();
   }, []);
 
 
-  useEffect(() => {
-    localStorage.setItem(
-      "completedTodos",
-      JSON.stringify(compeletTodo)
+    useEffect(() => {
+    if (!user) return;
+
+    const unsubscribe = onSnapshot(
+      collection(db, "users", user.uid, "todos"),
+      (snapshot) => {
+        const allTodos = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+
+        const pending = allTodos.filter(
+          (item) => !item.isCompelet
+        );
+
+        const completed = allTodos.filter(
+          (item) => item.isCompelet
+        );
+
+        setTodos(pending);
+        setCompeletTodos(completed);
+        setUnreadCount(completed.length);
+      }
     );
-  }, [compeletTodo]);
 
-  useEffect(() => {
-    localStorage.setItem(
-      "unreadCount",
-      JSON.stringify(unreadCount)
-    );
-  }, [unreadCount]);
+    return () => unsubscribe();
+  }, [user]);
 
-  useEffect(() => {
-    localStorage.setItem("todos", JSON.stringify(todos));
-  }, [todos]);
-
-
-  const handleAddTodo = () => {
+    const handleAddTodo = async () => {
     if (todo.trim() === "") {
       Swal.fire({
         icon: "warning",
@@ -69,159 +101,173 @@ function App() {
         color: "#fff",
         confirmButtonColor: "#3b82f6",
       });
-      return
-
+      return;
     }
 
-    setTodos([...todos, { id: uuidv4(), todo: todo, isCompelet: false }])
-    setTodo("")
+    if (!user) return;
+
+    try {
+
+      if (editId) {
+
+        await updateDoc(
+          doc(db, "users", user.uid, "todos", editId),
+          {
+            todo: todo,
+          }
+        );
+
+        setEditId(null);
+
+      } else {
+
+        await addDoc(
+          collection(db, "users", user.uid, "todos"),
+          {
+            todo: todo,
+            isCompelet: false,
+            createdAt: Date.now(),
+          }
+        );
+
+      }
+
+      setTodo("");
+
+      Swal.fire({
+        icon: "success",
+        title: editId ? "Todo Updated!" : "Todo Added!",
+        timer: 1500,
+        showConfirmButton: false,
+      });
+
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  const handleDelBtn = async (id) => {
+  if (!user) return;
+
+  try {
+    await deleteDoc(
+      doc(db, "users", user.uid, "todos", id)
+    );
+
+    Swal.fire({
+      icon: "success",
+      title: "Todo Deleted!",
+      timer: 1200,
+      showConfirmButton: false,
+    });
+
+  } catch (error) {
+    console.log(error);
   }
+};
 
+const handleEditBtn = (id) => {
+  const task = todos.find((item) => item.id === id);
 
-  const handleCheckBox = (id) => {
+  if (!task) return;
 
-    const taskToComplete = todos.find(
-      (item) => item.id === id
+  setTodo(task.todo);
+  setEditId(id);
+};
+
+const handleCheckBox = async (id) => {
+  if (!user) return;
+
+  try {
+    await updateDoc(
+      doc(db, "users", user.uid, "todos", id),
+      {
+        isCompelet: true,
+      }
     );
-
-    if (!taskToComplete) return;
-
-    const completedTask = {
-      ...taskToComplete,
-      isCompelet: true
-    };
-
-    setCompeletTodos((prev) => [
-      ...prev,
-      completedTask
-    ]);
-
-    setTodos((prev) =>
-      prev.filter((item) => item.id !== id)
-    );
-
-    setUnreadCount((prev) => prev + 1);
 
     Swal.fire({
       icon: "success",
       title: "Task Completed!",
-      text: "Great job! You completed this task.",
-      background: "#111827",
-      color: "#fff",
-      confirmButtonColor: "#22c55e",
-      timer: 2000,
+      timer: 1500,
       showConfirmButton: false,
     });
-  };
 
-  const handleDelBtn = (id) => {
-    setTodos(todos.filter(item => item.id !== id))
+  } catch (error) {
+    console.log(error);
   }
+};
 
-  const handleEditBtn = (id) => {
-    let index = todos.findIndex((item) => {
-      return id === item.id
-    })
-    setTodo(todos[index].todo)
 
-    let newTodos = todos.filter((item) => {
-      return item.id !== id
-    })
-    setTodos(newTodos)
 
-  }
+const handleUncomplete = async (id) => {
+  if (!user) return;
 
-  const handleUncomplete = (id) => {
-
-    const task = compeletTodo.find(item => item.id === id);
-
-    setCompeletTodos(
-      compeletTodo.filter(item => item.id !== id)
-    );
-
-    setTodos([
-      ...todos,
+  try {
+    await updateDoc(
+      doc(db, "users", user.uid, "todos", id),
       {
-        ...task,
-        isCompelet: false
+        isCompelet: false,
       }
-    ]);
-
-  };
-  const handleComplete = (id) =>{
-    
-    const taskToComplete = todos.find(
-      (item) => item.id === id
     );
 
-    if (!taskToComplete) return;
-
-    const completedTask = {
-      ...taskToComplete,
-      isCompelet: true
-    };
-
-    setCompeletTodos((prev) => [
-      ...prev,
-      completedTask
-    ]);
-
-        setTodos((prev) =>
-      prev.filter((item) => item.id !== id)
-    );
-
-    setUnreadCount((prev) => prev + 1);
-    
+  } catch (error) {
+    console.log(error);
   }
-  let router = createBrowserRouter([
-    {
-      path: "/",
-      element: (
-        <>
-          <Navbar unreadCount={unreadCount} />
+};
 
-          <Todo
-            setTodo={setTodo}
-            handleEditBtn={handleEditBtn}
-            handleDelBtn={handleDelBtn}
-            handleCheckBox={handleCheckBox}
-            handleAddTodo={handleAddTodo}
-            todos={todos}
-            todo={todo}
-          />
-        </>
-      ),
-    },
+let router = createBrowserRouter([
+  {
+    path: "/",
+    element: (
+      <>
+        <Navbar unreadCount={unreadCount} />
 
-    {
-      path: "/compeletTask",
-      element: (
-        <>
-          <Navbar unreadCount={unreadCount} />
-          <Completed compeletTodo={compeletTodo} setUnreadCount={setUnreadCount} handleUncomplete={handleUncomplete} />
-        </>
-      ),
-    },
+        <Todo
+          todo={todo}
+          todos={todos}
+          setTodo={setTodo}
+          handleAddTodo={handleAddTodo}
+          handleDelBtn={handleDelBtn}
+          handleEditBtn={handleEditBtn}
+          handleCheckBox={handleCheckBox}
+        />
+      </>
+    ),
+  },
 
-    {
-      path: "/task",
-      element: (
-        <>
-          <Navbar unreadCount={unreadCount} />
-          <Tasks todos={todos}
-            handleComplete={handleComplete} />
-        </>
-      )
-    }
-  ]);
+  {
+    path: "/task",
+    element: (
+      <>
+        <Navbar unreadCount={unreadCount} />
 
+        <Tasks
+          todos={todos}
+          handleComplete={handleCheckBox}
+        />
+      </>
+    ),
+  },
 
-  return (
+  {
+    path: "/compeletTask",
+    element: (
+      <>
+        <Navbar unreadCount={unreadCount} />
 
-    <RouterProvider router={router} />
+        <Completed
+          compeletTodo={compeletTodo}
+          handleUncomplete={handleUncomplete}
+          setUnreadCount={setUnreadCount}
+        />
+      </>
+    ),
+  },
+]);
 
-
-  )
+return <RouterProvider router={router} />;
 }
 
-export default App
+export default App;
+
